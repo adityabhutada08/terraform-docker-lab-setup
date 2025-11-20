@@ -1,0 +1,82 @@
+terraform {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "6.4.0"
+    }
+  }
+}
+
+provider "aws" {
+  region = "ap-south-1"
+}
+
+data "aws_vpc" "default" {
+  default = true
+}
+
+data "aws_subnets" "default" {
+  filter {
+    name   = "vpc-id"
+    values = [data.aws_vpc.default.id]
+  }
+}
+
+
+
+resource "aws_security_group" "sec_ansible" {
+  name        = "sec_ansible"
+  description = "Allow SSH"
+  vpc_id      = data.aws_vpc.default.id
+
+  
+
+
+ ingress {
+    description = "SSH"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name = "sec_ansible"
+  }
+}
+
+resource "aws_instance" "ansible-server" {
+  ami                         = "ami-0b982602dbb32c5bd"
+  instance_type               = "t3.micro"
+  key_name                    = "linux1"
+  subnet_id                   = data.aws_subnets.default.ids[0]
+  vpc_security_group_ids      = [aws_security_group.sec_ansible.id]
+  associate_public_ip_address = true
+  tags = {
+        Name = "docker-server"
+    }
+  user_data = <<-EOF
+              #!/bin/bash
+              sudo su -
+              yum update -y
+              yum install docker -y
+      	      systemctl start docker
+              # Write private key
+
+             
+                EOF
+
+}
+
+output "myoutput" {
+  value = aws_instance.ansible-server.public_ip
+} 
+
+ 
